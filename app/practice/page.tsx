@@ -3,10 +3,11 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import { useSession } from 'next-auth/react'
 import { Mic, MicOff, Play, RotateCcw, CheckCircle, XCircle, Volume2, ArrowLeft } from 'lucide-react'
 
 export default function PracticePage() {
-  const [user, setUser] = useState<any>(null)
+  const { data: session, status } = useSession()
   const [isRecording, setIsRecording] = useState(false)
   const [currentWord, setCurrentWord] = useState(0)
   const [score, setScore] = useState<number | null>(null)
@@ -23,13 +24,10 @@ export default function PracticePage() {
   ]
 
   useEffect(() => {
-    const userData = localStorage.getItem('mandarin-user')
-    if (!userData) {
+    if (status === 'unauthenticated') {
       router.push('/login')
-    } else {
-      setUser(JSON.parse(userData))
     }
-  }, [router])
+  }, [status, router])
 
   const handleRecording = () => {
     if (!isRecording) {
@@ -71,6 +69,10 @@ export default function PracticePage() {
 
   const playAudio = async () => {
     const word = practiceWords[currentWord]
+    if (!word) {
+      return
+    }
+    
     setIsPlaying(true)
     
     try {
@@ -136,8 +138,12 @@ export default function PracticePage() {
     }
   }
 
-  if (!user) {
+  if (status === 'loading') {
     return <div className="min-h-screen flex items-center justify-center">Loading...</div>
+  }
+
+  if (!session) {
+    return <div className="min-h-screen flex items-center justify-center">Redirecting...</div>
   }
 
   const word = practiceWords[currentWord]
@@ -180,9 +186,9 @@ export default function PracticePage() {
         {/* Main Practice Area */}
         <div className="bg-white rounded-2xl shadow-lg border border-gray-200 p-8 text-center">
           <div className="mb-8">
-            <div className="text-6xl font-bold text-gray-900 mb-4">{word.chinese}</div>
-            <div className="text-2xl text-gray-600 mb-2">{word.pinyin}</div>
-            <div className="text-lg text-gray-500">{word.english}</div>
+            <div className="text-6xl font-bold text-gray-900 mb-4">{practiceWords[currentWord]?.chinese}</div>
+            <div className="text-2xl text-gray-600 mb-2">{practiceWords[currentWord]?.pinyin}</div>
+            <div className="text-lg text-gray-500">{practiceWords[currentWord]?.english}</div>
           </div>
 
           {/* Audio Playback */}

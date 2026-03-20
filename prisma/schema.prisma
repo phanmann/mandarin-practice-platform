@@ -1,0 +1,627 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Enhanced User model for multi-tenant enterprise features
+model User {
+  id                    String    @id @default(cuid())
+  email                 String    @unique
+  name                  String?
+  password              String
+  avatar                String?
+  role                  UserRole  @default(LEARNER)
+  status                UserStatus @default(ACTIVE)
+  
+  // Multi-tenant support
+  tenantId              String?
+  tenant                Tenant?   @relation(fields: [tenantId], references: [id])
+  
+  // Enterprise features
+  employeeId            String?
+  department            String?
+  manager               String?
+  
+  // Learning profile
+  proficiencyLevel      ProficiencyLevel @default(BEGINNER)
+  learningGoals         String[]
+  preferredLearningStyle LearningStyle @default(VISUAL)
+  timezone              String    @default("UTC")
+  language              String    @default("en")
+  
+  // Progress tracking
+  totalLessonsCompleted Int       @default(0)
+  totalPracticeMinutes  Int       @default(0)
+  currentStreak         Int       @default(0)
+  longestStreak         Int       @default(0)
+  lastActiveDate        DateTime?
+  
+  // AI personalization
+  aiPersonalityType     String?
+  preferredAiTutor      String?
+  adaptiveDifficulty    Float     @default(0.5)
+  
+  // SSO integration
+  ssoProvider           String?
+  ssoUserId             String?
+  
+  // Timestamps
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+  lastLoginAt           DateTime?
+  
+  // Relationships
+  sessions              UserSession[]
+  progress              LearningProgress[]
+  conversations         Conversation[]
+  achievements          UserAchievement[]
+  subscriptions         Subscription[]
+  teamMemberships       TeamMember[]
+  analytics             UserAnalytics[]
+  notifications         Notification[]
+  feedbackSessions      FeedbackSession[]
+  
+  @@map("users")
+}
+
+// Multi-tenant architecture
+model Tenant {
+  id                    String    @id @default(cuid())
+  name                  String
+  slug                  String    @unique
+  domain                String?
+  
+  // Enterprise features
+  customBranding        Json?
+  ssoConfig             Json?
+  features              String[]
+  maxUsers              Int       @default(100)
+  
+  // Billing
+  subscriptionTier      SubscriptionTier @default(BASIC)
+  billingEmail          String?
+  
+  // Configuration
+  settings              Json?
+  
+  // Status
+  status                TenantStatus @default(ACTIVE)
+  
+  // Timestamps
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+  
+  // Relationships
+  users                 User[]
+  teams                 Team[]
+  analytics             TenantAnalytics[]
+  
+  @@map("tenants")
+}
+
+// Team management for corporate accounts
+model Team {
+  id                    String    @id @default(cuid())
+  name                  String
+  description           String?
+  
+  // Multi-tenant
+  tenantId              String
+  tenant                Tenant    @relation(fields: [tenantId], references: [id])
+  
+  // Team settings
+  learningGoals         String[]
+  targetCompletionDate  DateTime?
+  
+  // Timestamps
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+  
+  // Relationships
+  members               TeamMember[]
+  analytics             TeamAnalytics[]
+  
+  @@map("teams")
+}
+
+model TeamMember {
+  id                    String    @id @default(cuid())
+  
+  // References
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id])
+  teamId                String
+  team                  Team      @relation(fields: [teamId], references: [id])
+  
+  // Role
+  role                  TeamRole  @default(MEMBER)
+  
+  // Timestamps
+  joinedAt              DateTime  @default(now())
+  
+  @@unique([userId, teamId])
+  @@map("team_members")
+}
+
+// Enhanced learning progress tracking
+model LearningProgress {
+  id                    String    @id @default(cuid())
+  
+  // User reference
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id])
+  
+  // Lesson details
+  lessonId              String
+  lessonType            LessonType
+  difficulty            Float
+  
+  // Progress metrics
+  completionPercentage  Float     @default(0)
+  timeSpent             Int       // in seconds
+  attemptsCount         Int       @default(1)
+  correctAnswers        Int       @default(0)
+  totalQuestions        Int       @default(0)
+  
+  // AI feedback scores
+  pronunciationScore    Float?
+  fluencyScore          Float?
+  accuracyScore         Float?
+  overallScore          Float?
+  
+  // Spaced repetition
+  easeFactor            Float     @default(2.5)
+  repetitionLevel       Int       @default(0)
+  nextReviewDate        DateTime?
+  
+  // Status
+  status                ProgressStatus @default(IN_PROGRESS)
+  
+  // Timestamps
+  startedAt             DateTime  @default(now())
+  completedAt           DateTime?
+  lastReviewedAt        DateTime?
+  
+  @@map("learning_progress")
+}
+
+// Real-time conversation sessions
+model Conversation {
+  id                    String    @id @default(cuid())
+  
+  // User reference
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id])
+  
+  // Conversation details
+  title                 String
+  scenario              ConversationScenario
+  aiTutorPersonality    String
+  difficulty            Float
+  
+  // Session data
+  messageCount          Int       @default(0)
+  duration              Int       @default(0) // in seconds
+  
+  // AI analysis
+  overallScore          Float?
+  pronunciationFeedback Json?
+  fluencyFeedback       Json?
+  vocabularyUsed        String[]
+  grammarIssues         Json?
+  
+  // Status
+  status                ConversationStatus @default(ACTIVE)
+  
+  // Timestamps
+  startedAt             DateTime  @default(now())
+  endedAt               DateTime?
+  
+  // Relationships
+  messages              ConversationMessage[]
+  
+  @@map("conversations")
+}
+
+model ConversationMessage {
+  id                    String    @id @default(cuid())
+  
+  // Conversation reference
+  conversationId        String
+  conversation          Conversation @relation(fields: [conversationId], references: [id])
+  
+  // Message details
+  role                  MessageRole // USER or AI
+  content               String
+  audioUrl              String?
+  
+  // AI analysis for user messages
+  pronunciationScore    Float?
+  fluencyScore          Float?
+  accuracyScore         Float?
+  feedback              Json?
+  
+  // Timestamps
+  createdAt             DateTime  @default(now())
+  
+  @@map("conversation_messages")
+}
+
+// Real-time feedback sessions
+model FeedbackSession {
+  id                    String    @id @default(cuid())
+  
+  // User reference
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id])
+  
+  // Session details
+  type                  FeedbackType
+  content               String    // Text being practiced
+  audioData             String?   // Base64 encoded audio
+  
+  // Analysis results
+  pronunciationScore    Float?
+  toneAccuracy          Float?
+  fluencyScore          Float?
+  overallScore          Float?
+  detailedFeedback      Json?
+  
+  // Improvement suggestions
+  suggestions           String[]
+  practicePhrases       String[]
+  
+  // Status
+  status                FeedbackStatus @default(PROCESSING)
+  
+  // Timestamps
+  createdAt             DateTime  @default(now())
+  processedAt           DateTime?
+  
+  @@map("feedback_sessions")
+}
+
+// User sessions for WebSocket management
+model UserSession {
+  id                    String    @id @default(cuid())
+  
+  // User reference
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id])
+  
+  // Session details
+  sessionId             String    @unique
+  socketId              String?
+  
+  // Session data
+  isActive              Boolean   @default(true)
+  lastActivity          DateTime  @default(now())
+  deviceInfo            Json?
+  ipAddress             String?
+  
+  // Timestamps
+  createdAt             DateTime  @default(now())
+  expiresAt             DateTime
+  
+  @@map("user_sessions")
+}
+
+// Achievements system
+model Achievement {
+  id                    String    @id @default(cuid())
+  name                  String
+  description           String
+  icon                  String
+  type                  AchievementType
+  criteria              Json      // Conditions for earning
+  points                Int       @default(0)
+  
+  // Timestamps
+  createdAt             DateTime  @default(now())
+  
+  // Relationships
+  userAchievements      UserAchievement[]
+  
+  @@map("achievements")
+}
+
+model UserAchievement {
+  id                    String    @id @default(cuid())
+  
+  // References
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id])
+  achievementId         String
+  achievement           Achievement @relation(fields: [achievementId], references: [id])
+  
+  // Achievement data
+  progress              Float     @default(0)
+  isEarned              Boolean   @default(false)
+  earnedAt              DateTime?
+  
+  // Timestamps
+  createdAt             DateTime  @default(now())
+  
+  @@unique([userId, achievementId])
+  @@map("user_achievements")
+}
+
+// Subscription management
+model Subscription {
+  id                    String    @id @default(cuid())
+  
+  // User reference
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id])
+  
+  // Subscription details
+  tier                  SubscriptionTier
+  status                SubscriptionStatus @default(ACTIVE)
+  
+  // Billing
+  stripeSubscriptionId  String?
+  stripePriceId         String?
+  stripeCustomerId      String?
+  
+  // Dates
+  startDate             DateTime  @default(now())
+  endDate               DateTime?
+  trialEndDate          DateTime?
+  
+  // Usage tracking
+  monthlyLessonsUsed    Int       @default(0)
+  monthlyMinutesUsed    Int       @default(0)
+  
+  // Timestamps
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+  
+  @@map("subscriptions")
+}
+
+// Analytics models
+model UserAnalytics {
+  id                    String    @id @default(cuid())
+  
+  // User reference
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id])
+  
+  // Time period
+  date                  DateTime  @db.Date
+  
+  // Metrics
+  lessonsCompleted      Int       @default(0)
+  timeSpent             Int       @default(0) // in seconds
+  averageScore          Float?
+  streakDays            Int       @default(0)
+  
+  // Detailed metrics
+  pronunciationImprovement Float?
+  fluencyImprovement    Float?
+  vocabularyLearned     Int       @default(0)
+  
+  // Timestamps
+  createdAt             DateTime  @default(now())
+  
+  @@unique([userId, date])
+  @@map("user_analytics")
+}
+
+model TenantAnalytics {
+  id                    String    @id @default(cuid())
+  
+  // Tenant reference
+  tenantId              String
+  tenant                Tenant    @relation(fields: [tenantId], references: [id])
+  
+  // Time period
+  date                  DateTime  @db.Date
+  
+  // Metrics
+  activeUsers           Int       @default(0)
+  totalLessonsCompleted Int       @default(0)
+  totalTimeSpent        Int       @default(0)
+  averageEngagement     Float?
+  
+  // Timestamps
+  createdAt             DateTime  @default(now())
+  
+  @@unique([tenantId, date])
+  @@map("tenant_analytics")
+}
+
+model TeamAnalytics {
+  id                    String    @id @default(cuid())
+  
+  // Team reference
+  teamId                String
+  team                  Team      @relation(fields: [teamId], references: [id])
+  
+  // Time period
+  date                  DateTime  @db.Date
+  
+  // Metrics
+  activeMembers         Int       @default(0)
+  totalProgress         Float     @default(0)
+  averageScore          Float?
+  completionRate        Float     @default(0)
+  
+  // Timestamps
+  createdAt             DateTime  @default(now())
+  
+  @@unique([teamId, date])
+  @@map("team_analytics")
+}
+
+// Notification system
+model Notification {
+  id                    String    @id @default(cuid())
+  
+  // User reference
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id])
+  
+  // Notification details
+  type                  NotificationType
+  title                 String
+  message               String
+  data                  Json?
+  
+  // Status
+  isRead                Boolean   @default(false)
+  isDelivered           Boolean   @default(false)
+  
+  // Delivery
+  deliveryMethod        String[]  // email, push, in-app
+  
+  // Timestamps
+  createdAt             DateTime  @default(now())
+  readAt                DateTime?
+  deliveredAt           DateTime?
+  scheduledFor          DateTime?
+  
+  @@map("notifications")
+}
+
+// Enums
+enum UserRole {
+  LEARNER
+  INSTRUCTOR
+  ADMIN
+  TENANT_ADMIN
+  SUPER_ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+  PENDING
+}
+
+enum ProficiencyLevel {
+  BEGINNER
+  ELEMENTARY
+  INTERMEDIATE
+  UPPER_INTERMEDIATE
+  ADVANCED
+  PROFICIENT
+}
+
+enum LearningStyle {
+  VISUAL
+  AUDITORY
+  KINESTHETIC
+  READING
+}
+
+enum TenantStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+  TRIAL
+}
+
+enum SubscriptionTier {
+  BASIC
+  PREMIUM
+  ENTERPRISE
+  CUSTOM
+}
+
+enum TeamRole {
+  MEMBER
+  LEAD
+  ADMIN
+}
+
+enum LessonType {
+  VOCABULARY
+  PRONUNCIATION
+  CONVERSATION
+  GRAMMAR
+  LISTENING
+  READING
+  WRITING
+  BUSINESS_SCENARIO
+}
+
+enum ProgressStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  COMPLETED
+  NEEDS_REVIEW
+  MASTERED
+}
+
+enum ConversationScenario {
+  GENERAL_CHAT
+  BUSINESS_MEETING
+  RESTAURANT_ORDER
+  SHOPPING
+  TRAVEL
+  INTERVIEW
+  PRESENTATION
+  NEGOTIATION
+  CUSTOMER_SERVICE
+  SOCIAL_EVENT
+}
+
+enum ConversationStatus {
+  ACTIVE
+  PAUSED
+  COMPLETED
+  ABANDONED
+}
+
+enum MessageRole {
+  USER
+  AI
+}
+
+enum FeedbackType {
+  PRONUNCIATION
+  CONVERSATION
+  READING_ALOUD
+  FREE_SPEECH
+}
+
+enum FeedbackStatus {
+  PROCESSING
+  COMPLETED
+  ERROR
+}
+
+enum AchievementType {
+  MILESTONE
+  STREAK
+  SKILL
+  SOCIAL
+  CHALLENGE
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  CANCELED
+  EXPIRED
+  TRIAL
+  PAST_DUE
+}
+
+enum NotificationType {
+  LESSON_REMINDER
+  ACHIEVEMENT
+  PROGRESS_UPDATE
+  STREAK_WARNING
+  TEAM_UPDATE
+  SYSTEM_ANNOUNCEMENT
+  FEEDBACK_READY
+}

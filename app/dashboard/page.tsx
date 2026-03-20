@@ -1,30 +1,32 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import { useSession, signOut } from 'next-auth/react'
 import { Play, Target, Trophy, Calendar, Mic, BookOpen, Users, TrendingUp, LogOut } from 'lucide-react'
 
 export default function DashboardPage() {
-  const [user, setUser] = useState<any>(null)
+  const { data: session, status } = useSession()
   const router = useRouter()
 
   useEffect(() => {
-    const userData = localStorage.getItem('mandarin-user')
-    if (!userData) {
+    if (status === 'unauthenticated') {
       router.push('/login')
-    } else {
-      setUser(JSON.parse(userData))
     }
-  }, [router])
+  }, [status, router])
 
-  const handleLogout = () => {
-    localStorage.removeItem('mandarin-user')
+  const handleLogout = async () => {
+    await signOut({ redirect: false })
     router.push('/')
   }
 
-  if (!user) {
+  if (status === 'loading') {
     return <div className="min-h-screen flex items-center justify-center">Loading...</div>
+  }
+
+  if (!session) {
+    return <div className="min-h-screen flex items-center justify-center">Redirecting...</div>
   }
 
   const stats = [
@@ -57,7 +59,7 @@ export default function DashboardPage() {
               </div>
             </div>
             <div className="flex items-center space-x-4">
-              <span className="text-gray-700">Welcome, {user.name}!</span>
+              <span className="text-gray-700">Welcome, {session.user?.name}!</span>
               <button 
                 onClick={handleLogout}
                 className="text-gray-600 hover:text-gray-900 flex items-center"
@@ -72,7 +74,7 @@ export default function DashboardPage() {
       <div className="container mx-auto px-6 py-8">
         {/* Welcome Section */}
         <div className="mb-8">
-          <h1 className="text-3xl font-bold text-gray-900 mb-2">Welcome back, {user.name}!</h1>
+          <h1 className="text-3xl font-bold text-gray-900 mb-2">Welcome back, {session.user?.name}!</h1>
           <p className="text-gray-600">Continue your journey to Mandarin mastery</p>
         </div>
 

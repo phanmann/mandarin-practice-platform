@@ -3,19 +3,37 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ArrowRight, User, Lock } from 'lucide-react'
+import { signIn } from 'next-auth/react'
+import { ArrowRight, User, Lock, AlertCircle } from 'lucide-react'
 
 export default function LoginPage() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [isLoading, setIsLoading] = useState(false)
+  const [error, setError] = useState('')
   const router = useRouter()
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault()
-    // Mock authentication - any email/password combination works
-    if (email && password) {
-      localStorage.setItem('mandarin-user', JSON.stringify({ email, name: 'Steven' }))
-      router.push('/dashboard')
+    setIsLoading(true)
+    setError('')
+
+    try {
+      const result = await signIn('credentials', {
+        email,
+        password,
+        redirect: false,
+      })
+
+      if (result?.error) {
+        setError('Invalid email or password')
+      } else {
+        router.push('/dashboard')
+      }
+    } catch (error) {
+      setError('An error occurred during login')
+    } finally {
+      setIsLoading(false)
     }
   }
 
@@ -63,11 +81,28 @@ export default function LoginPage() {
               </div>
             </div>
 
+            {error && (
+              <div className="bg-red-50 border border-red-200 rounded-lg p-3 flex items-center">
+                <AlertCircle className="h-5 w-5 text-red-500 mr-2" />
+                <span className="text-red-700 text-sm">{error}</span>
+              </div>
+            )}
+
             <button
               type="submit"
-              className="w-full bg-primary-600 hover:bg-primary-700 text-white font-semibold py-3 px-4 rounded-lg transition-colors flex items-center justify-center"
+              disabled={isLoading}
+              className="w-full bg-primary-600 hover:bg-primary-700 disabled:bg-primary-400 text-white font-semibold py-3 px-4 rounded-lg transition-colors flex items-center justify-center"
             >
-              Sign In <ArrowRight className="ml-2 h-5 w-5" />
+              {isLoading ? (
+                <>
+                  <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white mr-2"></div>
+                  Signing In...
+                </>
+              ) : (
+                <>
+                  Sign In <ArrowRight className="ml-2 h-5 w-5" />
+                </>
+              )}
             </button>
           </form>
 
@@ -75,7 +110,7 @@ export default function LoginPage() {
             <h3 className="font-semibold text-blue-900 mb-2">Demo Credentials:</h3>
             <p className="text-sm text-blue-800">
               <strong>Email:</strong> steven@company.com<br />
-              <strong>Password:</strong> any password works
+              <strong>Password:</strong> password123
             </p>
           </div>
 
